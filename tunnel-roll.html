@@ -1,293 +1,408 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Tunnel Roll</title>
-<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;800&display=swap" rel="stylesheet">
-<style>
-:root{--bg:#0b0d24;--ink:#eaf0ff;--dim:#9aa4e0;--gold:#ffd166;--mint:#7ff0d6;
-box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-html,body{height:100%;margin:0;background:var(--bg);overflow:hidden;font-family:'Syne',system-ui,sans-serif;color:var(--ink);touch-action:none;user-select:none}
-canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
-#hud{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);display:flex;justify-content:space-between;padding:14px 18px;pointer-events:none;font-weight:800;font-size:22px;text-shadow:0 2px 8px #000}
-#hud small{display:block;font-weight:600;font-size:12px;color:var(--dim)}
-#hud .r{text-align:right}#shards{color:var(--gold)}
-#panel{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(11,13,36,.7)}
-#panel h1{font-size:clamp(44px,12vw,92px);line-height:.9;margin:0 0 14px;font-weight:800;letter-spacing:-.02em}
-#panel p{margin:4px 0;color:var(--dim);font-weight:600;max-width:32ch}
-#panel button{margin-top:22px;font:800 20px 'Syne',system-ui,sans-serif;padding:14px 34px;border:0;border-radius:40px;background:var(--mint);color:#0b0d24;cursor:pointer}
-#panel button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
-#res{font-size:22px;color:var(--ink)!important;font-weight:800}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Tunnel Roll · Futuristic 3D Tunnel Flight</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-<div id="hud"><div><small>distance</small><span id="dist">0</span> m</div><div class="r"><small>shards · best</small><span id="shards">0</span> · <span id="best">0</span></div></div>
-<div id="panel">
-  <h1 id="title">Tunnel<br>Roll</h1>
-  <p id="res"></p>
-  <p>Fly a fighter jet around the inside of a spinning pipe. Dodge the hazard barriers, collect gold crystals.</p>
-  <p>A / D or ← → · or hold the left / right side of the screen.</p>
-  <button id="go">Start flying</button>
-</div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>
-(function(){
-const R=5,PZ=-6,SP=5,RC=30,TV=40;
-const AD=THREE.AdditiveBlending;
-const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.outputEncoding=THREE.sRGBEncoding;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-document.body.prepend(renderer.domElement);
-const scene=new THREE.Scene();
-scene.background=new THREE.Color(0x0b0d24);
-scene.fog=new THREE.Fog(0x0b0d24,10,110);
-const cam=new THREE.PerspectiveCamera(66,1,0.1,200);
-cam.position.set(0,-1.6,2.5);cam.lookAt(0,-1.2,-12);
-function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h);cam.aspect=w/h;cam.updateProjectionMatrix();}
-addEventListener('resize',resize);resize();
+  <canvas id="game-canvas"></canvas>
+  <canvas id="fx-canvas"></canvas>
 
-// ---------- environment map (studio-style reflections for metal) ----------
-(function(){
-  const es=new THREE.Scene();es.background=new THREE.Color(0x1a2142);
-  const mk=(c,s,x,y,z,w,h,d)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(s)}));m.position.set(x,y,z);es.add(m);};
-  mk(0xdfe9ff,5,0,8,0,10,.5,3);mk(0xffc890,4,-8,0,2,.5,5,6);mk(0x9cc4ff,3,8,1,-2,.5,4,6);mk(0xffffff,3,0,-2,-8,8,2,.5);
-  const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(es,0.02).texture;
-})();
+  <!-- GAMEPLAY HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top">
+      <div class="hud-card hud-left">
+        <span class="hud-label">Lvl <span id="hud-level" class="hud-mint">1</span> · <span id="hud-env">Deep Cyber</span></span>
+        <div class="hud-val"><span id="hud-dist">0</span> <span class="hud-unit">m</span></div>
+        <div id="hud-hp" class="hud-health-pips"></div>
+      </div>
 
-// ---------- textures (all procedural) ----------
-function cv(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return [c,c.getContext('2d')];}
-function tex(c,srgb){const t=new THREE.CanvasTexture(c);if(srgb)t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;}
-function noise(g,n,s){for(let i=0;i<n;i++){g.fillStyle='rgba('+(Math.random()<.5?'255,255,255':'0,0,0')+','+Math.random()*.1+')';g.fillRect(Math.random()*512,Math.random()*512,Math.random()*s+1,Math.random()*s+1);}}
-function wallTex(){
-  const [c,g]=cv(512,512);
-  g.fillStyle='#4a5272';g.fillRect(0,0,512,512);
-  noise(g,9000,3);
-  for(let i=0;i<50;i++){g.fillStyle='rgba(8,10,24,'+(.05+Math.random()*.12)+')';g.fillRect(Math.random()*512,0,2+Math.random()*9,512);}
-  g.strokeStyle='rgba(6,8,20,.95)';g.lineWidth=5;g.strokeRect(2,2,508,508);
-  g.lineWidth=2;g.beginPath();g.moveTo(256,0);g.lineTo(256,512);g.moveTo(0,256);g.lineTo(512,256);g.stroke();
-  for(const x of [18,238,274,494])for(const y of [18,238,274,494]){
-    g.fillStyle='#232842';g.beginPath();g.arc(x,y,5,0,7);g.fill();
-    g.fillStyle='rgba(255,255,255,.25)';g.beginPath();g.arc(x-1.5,y-1.5,2,0,7);g.fill();}
-  return tex(c,true);
-}
-function glowMapTex(){
-  const [c,g]=cv(512,512);g.fillStyle='#000';g.fillRect(0,0,512,512);
-  g.fillStyle='#19d3ff';g.fillRect(252,0,8,512);
-  g.fillStyle='#ff8a3d';for(let y=0;y<512;y+=64)g.fillRect(124,y,5,32);
-  for(let y=32;y<512;y+=64)g.fillRect(380,y,5,32);
-  return tex(c,true);
-}
-function hazardTex(){
-  const [c,g]=cv(256,256);g.fillStyle='#f2b705';g.fillRect(0,0,256,256);
-  g.fillStyle='#15151a';for(let i=-256;i<512;i+=64){g.beginPath();g.moveTo(i,0);g.lineTo(i+32,0);g.lineTo(i+288,256);g.lineTo(i+256,256);g.fill();}
-  noise(g,2500,3);g.strokeStyle='#15151a';g.lineWidth=14;g.strokeRect(0,0,256,256);
-  return tex(c,true);
-}
-function glowSpr(){
-  const [c,g]=cv(128,128);const r=g.createRadialGradient(64,64,0,64,64,64);
-  r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.25,'rgba(255,255,255,.35)');r.addColorStop(1,'rgba(255,255,255,0)');
-  g.fillStyle=r;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c);
-}
-const GT=glowSpr();
-function spr(color,size,op){
-  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:GT,color,blending:AD,transparent:true,depthWrite:false,opacity:op==null?1:op}));
-  s.scale.set(size,size,1);return s;
-}
+      <div class="hud-card hud-center">
+        <span class="hud-label">Velocity</span>
+        <div class="hud-val"><span id="hud-speed">140</span> <span class="hud-unit">km/h</span></div>
+        <div class="hud-bar-wrap"><div id="hud-speed-bar"></div></div>
+        <div id="hud-timer-wrap" class="hidden" style="margin-top:4px;font-size:12px;color:var(--gold)">
+          ⏱ <span id="hud-timer">60s</span>
+        </div>
+      </div>
 
-// ---------- tunnel ----------
-const world=new THREE.Group();scene.add(world);
-const wt=wallTex();wt.repeat.set(8,TV);
-const wall=new THREE.Mesh(
-  new THREE.CylinderGeometry(R+.05,R+.05,200,64,1,true),
-  new THREE.MeshStandardMaterial({map:wt,bumpMap:wt,bumpScale:2.2,emissive:0xffffff,emissiveMap:glowMapTex(),emissiveIntensity:1.4,roughness:.82,metalness:.35,side:THREE.BackSide}));
-wall.rotation.x=Math.PI/2;wall.position.z=-90;wall.receiveShadow=true;world.add(wall);
+      <div class="hud-right">
+        <div class="hud-card">
+          <span class="hud-label">Crystals · Mult</span>
+          <div class="hud-val"><span id="hud-crystals" class="hud-gold">0</span> <span class="hud-unit">· <span id="hud-mult">1.0x</span></span></div>
+        </div>
+        <button type="button" id="btn-hud-cam" class="hud-icon-btn" title="Switch Camera (C)">📷</button>
+        <button type="button" id="btn-hud-fs" class="hud-icon-btn" title="Fullscreen">⛶</button>
+        <button type="button" id="btn-hud-pause" class="hud-icon-btn" title="Pause (P / Esc)">⏸</button>
+      </div>
+    </div>
 
-const ribGeo=new THREE.TorusGeometry(R-.02,.14,10,64);
-const ribMat=new THREE.MeshStandardMaterial({color:0x2b3150,metalness:.85,roughness:.4});
-const lampGeo=new THREE.BoxGeometry(1.3,.07,.7);
-const lampW=new THREE.MeshBasicMaterial({color:0xe4efff}),lampA=new THREE.MeshBasicMaterial({color:0xffa24a});
-const rings=[];
-for(let i=0;i<RC;i++){
-  const g=new THREE.Group();g.add(new THREE.Mesh(ribGeo,ribMat));
-  if(i%2===0){
-    const t=new THREE.Mesh(lampGeo,lampW);t.position.y=R-.2;t.rotation.x=0;g.add(t);
-    const s=spr(0xaac8ff,5.5,.5);s.position.y=R-.9;g.add(s);
-    for(const sd of [-1,1]){
-      const a=new THREE.Mesh(lampGeo,lampA);a.scale.set(.5,1,.7);a.position.set(sd*(R-.2),0,0);a.rotation.z=Math.PI/2;g.add(a);
-      const sa=spr(0xff8a30,3,.45);sa.position.set(sd*(R-.7),0,0);g.add(sa);
-    }
-  }
-  g.position.z=-i*SP;world.add(g);rings.push(g);
-}
+    <div class="hud-mid-alerts">
+      <div id="hud-level-banner" class="hud-banner">Level 1 · Deep Cyber</div>
+      <div id="hud-event-banner" class="hud-banner"></div>
+    </div>
 
-// ---------- lights ----------
-scene.add(new THREE.HemisphereLight(0x7f90e0,0x161830,.7));
-const head=new THREE.SpotLight(0xe8f0ff,3,70,.55,.7,1);
-head.position.set(0,-3.8,PZ+1);head.target.position.set(0,-2.5,PZ-30);scene.add(head,head.target);
-const sun=new THREE.SpotLight(0xd0e0ff,2.6,12,.7,.6,1);
-sun.position.set(0,-R+4.6,PZ+.5);sun.target.position.set(0,-R,PZ);
-sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.bias=-.0006;sun.shadow.camera.near=1;sun.shadow.camera.far=12;
-scene.add(sun,sun.target);
+    <div id="portrait-hint">Rotate to landscape for widest tunnel view</div>
 
-// ---------- detailed jet ----------
-const player=new THREE.Group(),jet=new THREE.Group();player.add(jet);
-const hull=new THREE.MeshStandardMaterial({color:0xb7c1d6,metalness:.75,roughness:.3,side:THREE.DoubleSide});
-const dark=new THREE.MeshStandardMaterial({color:0x1d2236,metalness:.6,roughness:.45});
-const acc=new THREE.MeshStandardMaterial({color:0x1fd2ae,metalness:.5,roughness:.35,side:THREE.DoubleSide});
-const glass=new THREE.MeshStandardMaterial({color:0x182c5c,metalness:1,roughness:.04,transparent:true,opacity:.9,envMapIntensity:2.6});
-function put(geo,mat,x,y,z,rot){const o=new THREE.Mesh(geo,mat);o.position.set(x,y,z);if(rot)Object.assign(o.rotation,rot);jet.add(o);return o;}
-function ext(pts,d,bev){const s=new THREE.Shape();pts.forEach((p,i)=>i?s.lineTo(p[0],p[1]):s.moveTo(p[0],p[1]));s.closePath();
-  return new THREE.ExtrudeGeometry(s,{depth:d,bevelEnabled:!!bev,bevelThickness:.012,bevelSize:.012,bevelSegments:1});}
-// fuselage (lathe profile, nose toward -z)
-const prof=[[0,-1.4],[.1,-1.36],[.19,-1.1],[.25,-.5],[.27,.1],[.22,.7],[.13,1.15],[.06,1.45],[0,1.62]].map(p=>new THREE.Vector2(p[0],p[1]));
-put(new THREE.LatheGeometry(prof,32),hull,0,0,0,{x:-Math.PI/2}).scale.set(1.15,1,.8);
-put(new THREE.SphereGeometry(1,20,14),glass,0,.17,-.4).scale.set(.17,.14,.55);
-put(new THREE.BoxGeometry(.07,.05,1),dark,0,.2,.55);
-put(new THREE.CylinderGeometry(.012,.012,.5,6),dark,0,0,-1.75,{x:Math.PI/2});
-// swept wings
-const wingG=ext([[.2,.35],[1.6,-.7],[1.6,-1],[.2,-.95]],.05,true);
-const ailG=ext([[.85,-.72],[1.55,-.72],[1.55,-1],[.85,-.98]],.058,false);
-for(const sd of [1,-1]){
-  const w=put(wingG,hull,0,-.03,-.2,{x:-Math.PI/2});w.scale.x=sd;
-  const a=put(ailG,acc,0,-.03,-.2,{x:-Math.PI/2});a.scale.x=sd;
-  const nav=put(new THREE.SphereGeometry(.04,8,6),new THREE.MeshBasicMaterial({color:sd>0?0x30ff70:0xff3050}),sd*1.6,0,.55);
-  const ns=spr(sd>0?0x30ff70:0xff3050,.7,.8);ns.position.copy(nav.position);jet.add(ns);
-  // tailplanes
-  const tp=put(ext([[.15,.15],[.8,-.25],[.8,-.45],[.15,-.4]],.04,true),hull,0,.02,.95,{x:-Math.PI/2});tp.scale.x=sd;
-  // twin canted fins
-  const pv=new THREE.Group();pv.position.set(sd*.3,.12,.75);pv.rotation.z=-sd*.3;jet.add(pv);
-  const fin=new THREE.Mesh(ext([[0,0],[.5,0],[.62,.62],[.38,.62]],.035,true),acc);fin.rotation.y=-Math.PI/2;pv.add(fin);
-  // engines
-  const ex=sd*.2;
-  put(new THREE.CylinderGeometry(.13,.15,1,18),hull,ex,-.03,.7,{x:Math.PI/2});
-  put(new THREE.TorusGeometry(.13,.025,8,18),dark,ex,-.03,.2);
-  put(new THREE.CircleGeometry(.12,16),new THREE.MeshBasicMaterial({color:0x000000}),ex,-.03,.195,{y:Math.PI});
-  put(new THREE.CylinderGeometry(.12,.1,.25,18,1,true),dark,ex,-.03,1.3,{x:Math.PI/2});
-  const fo=put(new THREE.ConeGeometry(.1,.9,14,1,true),new THREE.MeshBasicMaterial({color:0xff8a2a,transparent:true,opacity:.75,blending:AD,depthWrite:false}),ex,-.03,1.85,{x:Math.PI/2});
-  const fi=put(new THREE.ConeGeometry(.05,.5,12,1,true),new THREE.MeshBasicMaterial({color:0xcfe8ff,transparent:true,opacity:.9,blending:AD,depthWrite:false}),ex,-.03,1.65,{x:Math.PI/2});
-  const gs=spr(0xff9040,1.1,.9);gs.position.set(ex,-.03,1.45);jet.add(gs);
-  (jet.flames=jet.flames||[]).push({fo,fi,ex});
-}
-const eLight=new THREE.PointLight(0xff9a40,2,8);eLight.position.set(0,0,2);jet.add(eLight);
-jet.scale.setScalar(.6);
-jet.traverse(o=>{if(o.isMesh&&o.material!==glass&&o.material.blending!==AD)o.castShadow=true;});
-player.position.set(0,-(R-.85),PZ);scene.add(player);
+    <div class="hud-bottom">
+      <div class="hud-status-strip">
+        <div class="hud-bottom-left">
+          <div id="hud-powerups"></div>
+          <div id="hud-mission-pill"></div>
+        </div>
 
-// ---------- dust particles for speed ----------
-const DN=180,dp=new Float32Array(DN*3);
-function placeDust(i,z){const a=Math.random()*6.283,r=Math.sqrt(Math.random())*(R-.7);dp[i*3]=Math.cos(a)*r;dp[i*3+1]=Math.sin(a)*r;dp[i*3+2]=z;}
-for(let i=0;i<DN;i++)placeDust(i,-Math.random()*100);
-const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(dp,3));
-scene.add(new THREE.Points(dg,new THREE.PointsMaterial({map:GT,size:.22,color:0xaac8ff,transparent:true,opacity:.7,blending:AD,depthWrite:false})));
+        <!-- Desktop speed buttons (hidden when touch virtual controls are active) -->
+        <div id="speed-controls">
+          <button type="button" id="btn-speed-up" class="speed-btn" aria-label="Speed Up">▲ Speed Up</button>
+          <button type="button" id="btn-speed-down" class="speed-btn" aria-label="Speed Down">▼ Speed Down</button>
+        </div>
+      </div>
 
-// ---------- obstacles ----------
-const hz=hazardTex();
-const hazMat=new THREE.MeshStandardMaterial({map:hz,metalness:.5,roughness:.5});
-const crystalMat=new THREE.MeshStandardMaterial({color:0xffc233,emissive:0xff9a00,emissiveIntensity:.9,metalness:.2,roughness:.12});
-const crystalGeo=new THREE.OctahedronGeometry(.34);
-let items=[];
-let state='ready',theta=0,speed=14,dist=0,shards=0,nextRow=0,dir=0,shake=0,t=0,flash=null,boom=0;
-let best=0;try{best=+localStorage.getItem('tunnelRollBest')||0}catch(e){}
-const $=id=>document.getElementById(id);$('best').textContent=best;
-function wrap(a){a=(a+Math.PI)%(Math.PI*2);if(a<0)a+=Math.PI*2;return a-Math.PI;}
+      <!-- Mobile Touch Controls (auto-shown on touch devices or when enabled) -->
+      <div id="mobile-controls" class="hidden">
+        <div id="joystick-zone" aria-label="Virtual Flight Joystick">
+          <div id="joystick-base">
+            <div id="joystick-knob"></div>
+          </div>
+        </div>
 
-function spawnRow(z){
-  const n=1+(Math.random()<Math.min(.2+dist/900,.8)?1:0)+(Math.random()<Math.min(dist/1800,.4)?1:0);
-  const used=[];
-  for(let k=0;k<n;k++){
-    let a,tr=0;do{a=Math.random()*6.283;tr++}while(tr<10&&used.some(u=>Math.abs(wrap(a-u))<1.5));
-    used.push(a);
-    const w=1.4+Math.random()*1.6,g=new THREE.Group();
-    const box=new THREE.Mesh(new THREE.BoxGeometry(w,1.5,1.2),hazMat);g.add(box);
-    const base=new THREE.Mesh(new THREE.BoxGeometry(w+.3,.15,1.4),dark);base.position.y=-.7;g.add(base);
-    const pole=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,.3,8),dark);pole.position.y=.9;g.add(pole);
-    const bc=new THREE.Mesh(new THREE.SphereGeometry(.12,10,8),new THREE.MeshBasicMaterial({color:0xff3355}));bc.position.y=1.1;g.add(bc);
-    const bs=spr(0xff2a4a,1.6,1);bs.position.y=1.1;g.add(bs);
-    const rr=R-.75;g.position.set(rr*Math.sin(a),-rr*Math.cos(a),z);g.rotation.z=a;
-    world.add(g);items.push({g,a,z,type:0,half:w/2/R,bs});
-  }
-  if(Math.random()<.6){
-    let a,tr=0;do{a=Math.random()*6.283;tr++}while(tr<10&&used.some(u=>Math.abs(wrap(a-u))<1.1));
-    const g=new THREE.Group(),m=new THREE.Mesh(crystalGeo,crystalMat);m.scale.set(.8,1.4,.8);g.add(m);
-    g.add(spr(0xffb020,2,.8));
-    const rr=R-1.3;g.position.set(rr*Math.sin(a),-rr*Math.cos(a),z-SP);world.add(g);
-    items.push({g,a,z:z-SP,type:1,m});
-  }
-}
-function reset(){
-  items.forEach(i=>world.remove(i.g));items=[];
-  theta=0;speed=14;dist=0;shards=0;nextRow=0;shake=0;
-  $('shards').textContent=0;$('dist').textContent=0;player.visible=true;
-  if(flash){scene.remove(flash);flash=null;}
-}
-function start(){reset();state='play';$('panel').style.display='none';}
-function die(){
-  state='dead';shake=1.2;player.visible=false;
-  flash=spr(0xffa040,2,1);flash.position.copy(player.position);scene.add(flash);boom=0;
-  const d=Math.floor(dist),score=d+shards*25;
-  if(score>best){best=score;try{localStorage.setItem('tunnelRollBest',best)}catch(e){}}
-  $('best').textContent=best;$('title').innerHTML='Crashed';
-  $('res').textContent=d+' m + '+shards+' crystals = '+score;$('go').textContent='Fly again';
-  setTimeout(()=>{if(state==='dead')$('panel').style.display='flex';},500);
-}
-$('go').addEventListener('click',start);
-const keys={};
-addEventListener('keydown',e=>{
-  if(['ArrowLeft','ArrowRight','a','d','A','D',' ','Enter'].includes(e.key))e.preventDefault();
-  keys[e.key.toLowerCase()]=true;
-  if((e.key===' '||e.key==='Enter')&&state!=='play')start();
-});
-addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
-let touchDir=0;
-function tp(e){if(state!=='play'||e.target.closest('#panel'))return;touchDir=e.clientX<innerWidth/2?-1:1;}
-addEventListener('pointerdown',tp);
-addEventListener('pointermove',e=>{if(e.buttons)tp(e)});
-addEventListener('pointerup',()=>{touchDir=0});addEventListener('pointercancel',()=>{touchDir=0});
+        <div class="mobile-actions">
+          <button type="button" id="btn-mobile-ability" class="m-act-btn ready">
+            <span id="ability-label">⚡ Pulse Ready</span>
+            <span id="ability-fill" class="ability-fill"></span>
+          </button>
+          <div class="mobile-action-row">
+            <button type="button" id="btn-mobile-brake" class="m-act-btn">▼ Brake</button>
+            <button type="button" id="btn-mobile-boost" class="m-act-btn">▲ Boost</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 
-let last=performance.now();
-function loop(now){
-  requestAnimationFrame(loop);
-  const dt=Math.min((now-last)/1000,.05);last=now;t+=dt;
-  let dz=6*dt;
-  if(state==='play'){
-    let d=(keys['arrowright']||keys['d']?1:0)-(keys['arrowleft']||keys['a']?1:0);
-    if(!d)d=touchDir;
-    dir+=(d-dir)*Math.min(dt*12,1);
-    theta+=dir*2.7*dt;
-    speed=Math.min(14+dist*.012,38);dist+=speed*dt*.5;dz=speed*dt;
-    nextRow-=dz;if(nextRow<=0){spawnRow(-100);nextRow=SP*(4.5-Math.min(dist/1200,2));}
-    for(let i=items.length-1;i>=0;i--){
-      const it=items[i];it.z+=dz;it.g.position.z=it.z;
-      if(it.type===1)it.m.rotation.y+=dt*3;else it.bs.material.opacity=.45+.55*Math.abs(Math.sin(t*6+it.a));
-      const dzp=Math.abs(it.z-PZ),da=Math.abs(wrap(it.a-theta));
-      if(it.type===0&&dzp<.9&&da<it.half+.1){die();}
-      else if(it.type===1&&dzp<1.1&&da<.32){shards++;$('shards').textContent=shards;shake=.3;world.remove(it.g);items.splice(i,1);continue;}
-      if(it.z>6){world.remove(it.g);items.splice(i,1);}
-    }
-    $('dist').textContent=Math.floor(dist);
-    cam.fov=66+(speed-14)*.35;cam.updateProjectionMatrix();
-  }else if(state==='ready')theta+=dt*.4;
-  // scroll tunnel + ribs + dust
-  wt.offset.y-=dz/(200/TV);
-  rings.forEach(r=>{r.position.z+=dz;if(r.position.z>4)r.position.z-=RC*SP;});
-  for(let i=0;i<DN;i++){dp[i*3+2]+=dz*1.1;if(dp[i*3+2]>5)placeDust(i,-100);}
-  dg.attributes.position.needsUpdate=true;
-  world.rotation.z=-theta;cam.rotation.z=-dir*.12;
-  jet.rotation.z+=(dir*.6-jet.rotation.z)*Math.min(dt*10,1);
-  jet.rotation.x=Math.sin(t*5)*.03;
-  jet.flames.forEach(f=>{const s=.85+Math.random()*.3;f.fo.scale.y=s;f.fo.position.z=1.4+.45*s;f.fi.scale.y=s;f.fi.position.z=1.4+.25*s;});
-  eLight.intensity=1.8+Math.random()*.5;
-  player.position.y=-(R-.85)+Math.sin(t*8)*.04;
-  if(flash){boom+=dt;const k=Math.min(boom/.6,1);flash.scale.setScalar(2+k*9);flash.material.opacity=1-k;}
-  shake=Math.max(0,shake-dt*2.5);
-  cam.position.x=(Math.random()-.5)*shake*.5;cam.position.y=-1.6+(Math.random()-.5)*shake*.5;
-  renderer.render(scene,cam);
-}
-requestAnimationFrame(loop);
-})();
-</script>
+  <!-- REAL-TIME PERFORMANCE MONITOR & COLLISION DEBUG OVERLAY -->
+  <div id="perf-monitor" class="hidden"></div>
+  <div id="debug-panel" class="hidden"></div>
+  <div id="toast-stack"></div>
+
+  <!-- MAIN MENU -->
+  <div id="screen-menu" class="overlay-screen">
+    <div class="glass-panel">
+      <div class="panel-header">
+        <span class="hud-label" style="font-size:12px;color:var(--mint)">3D Arcade Tunnel Racing</span>
+        <div style="display:flex;align-items:center;gap:8px">
+          <button type="button" id="btn-menu-fs" class="btn-secondary">⛶ Fullscreen</button>
+          <span class="crystal-badge">💎 <span id="menu-crystals">0</span></span>
+        </div>
+      </div>
+      <h1 class="hero-title">Tunnel<br>Roll</h1>
+      <p class="subtitle">Pilot customizable futuristic aircraft through endless morphing tunnels, shifting worlds, power-ups, and dynamic hazards.</p>
+
+      <div class="menu-summary-bar">
+        <div class="summary-pill">Aircraft <strong id="menu-craft">Classic Fighter Jet</strong></div>
+        <div class="summary-pill">Mode <strong id="menu-mode">Endless</strong></div>
+        <div class="summary-pill">Difficulty <strong id="menu-diff">Normal</strong></div>
+        <div class="summary-pill">Best Score <strong id="menu-best">0</strong></div>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+        <button type="button" id="btn-play-main" class="btn-primary">Launch Flight</button>
+        <span style="font-size:12px;color:var(--dim)">Steer: A/D or ←/→ · Speed: W/S, ↑/↓ · Ability: E · Cam: C · Debug: F3</span>
+      </div>
+
+      <div class="menu-nav-grid">
+        <button type="button" id="btn-open-hangar" class="nav-card">✈ Hangar &amp; Craft<small>6 aircraft &amp; 3D customization</small></button>
+        <button type="button" id="btn-open-modes" class="nav-card">🎮 Modes &amp; Difficulty<small>7 game modes · 4 difficulties</small></button>
+        <button type="button" id="btn-open-missions" class="nav-card">🎯 Daily Missions<small>Complete tasks for crystals</small></button>
+        <button type="button" id="btn-open-achievements" class="nav-card">🏆 Achievements<small>Long-term milestones &amp; unlocks</small></button>
+        <button type="button" id="btn-open-leaderboard" class="nav-card">📊 Leaderboard &amp; Stats<small>Personal bests &amp; career record</small></button>
+        <button type="button" id="btn-open-settings" class="nav-card">⚙ Settings<small>Graphics, mobile, audio &amp; debug</small></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AIRCRAFT HANGAR & CUSTOMIZATION -->
+  <div id="screen-hangar" class="overlay-screen hidden">
+    <div class="glass-panel">
+      <div class="panel-header">
+        <h2>Aircraft Hangar</h2>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="crystal-badge">💎 <span id="hangar-crystals">0</span></span>
+          <button type="button" class="btn-secondary" data-back-menu>Back</button>
+        </div>
+      </div>
+
+      <div class="hangar-layout">
+        <div>
+          <div id="hangar-preview-box">
+            <span class="preview-hint">Drag to rotate 3D aircraft</span>
+          </div>
+          <div id="hangar-fleet" class="fleet-list"></div>
+        </div>
+
+        <div>
+          <h3 id="hangar-craft-name" style="margin:0 0 4px">Classic Fighter Jet</h3>
+          <p id="hangar-craft-desc" style="margin:0 0 12px;font-size:12px;color:var(--dim)"></p>
+          <div id="hangar-stats"></div>
+          <div id="hangar-unlock-area" style="margin:12px 0"></div>
+
+          <div class="custom-group">
+            <label>Primary Body Color</label>
+            <div id="swatches-body" class="swatch-row"></div>
+          </div>
+          <div class="custom-group">
+            <label>Secondary Trim Color</label>
+            <div id="swatches-secondary" class="swatch-row"></div>
+          </div>
+          <div class="custom-group">
+            <label>Engine Glow Color</label>
+            <div id="swatches-engine" class="swatch-row"></div>
+          </div>
+          <div class="custom-group">
+            <label>Neon Accent Color</label>
+            <div id="swatches-neon" class="swatch-row"></div>
+          </div>
+          <div class="custom-group">
+            <label>Hull Material</label>
+            <div id="pills-material" class="pill-select-row"></div>
+          </div>
+          <div class="custom-group">
+            <label>Exhaust Trail Effect</label>
+            <div id="pills-trail" class="pill-select-row"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-row" style="justify-content:flex-end">
+        <button type="button" id="btn-hangar-fly" class="btn-primary">Fly Selected Aircraft</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME MODES & DIFFICULTY -->
+  <div id="screen-modes" class="overlay-screen hidden">
+    <div class="glass-panel">
+      <div class="panel-header">
+        <h2>Game Modes &amp; Difficulty</h2>
+        <button type="button" class="btn-secondary" data-back-menu>Back</button>
+      </div>
+
+      <h3 style="margin:0 0 10px;font-size:14px;color:var(--mint)">Select Game Mode</h3>
+      <div id="modes-grid" class="card-grid"></div>
+
+      <h3 style="margin:18px 0 10px;font-size:14px;color:var(--gold)">Select Difficulty</h3>
+      <div id="diff-grid" class="card-grid"></div>
+
+      <div class="action-row" style="justify-content:flex-end">
+        <button type="button" id="btn-modes-fly" class="btn-primary">Start Flight</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DAILY MISSIONS -->
+  <div id="screen-missions" class="overlay-screen hidden">
+    <div class="glass-panel">
+      <div class="panel-header">
+        <h2>Daily Missions</h2>
+        <button type="button" class="btn-secondary" data-back-menu>Back</button>
+      </div>
+      <div id="missions-list" class="list-stack"></div>
+    </div>
+  </div>
+
+  <!-- ACHIEVEMENTS -->
+  <div id="screen-achievements" class="overlay-screen hidden">
+    <div class="glass-panel">
+      <div class="panel-header">
+        <h2>Achievements</h2>
+        <button type="button" class="btn-secondary" data-back-menu>Back</button>
+      </div>
+      <div id="achievements-list" class="list-stack"></div>
+    </div>
+  </div>
+
+  <!-- LEADERBOARD & STATS -->
+  <div id="screen-leaderboard" class="overlay-screen hidden">
+    <div class="glass-panel">
+      <div class="panel-header">
+        <h2>Personal Leaderboard &amp; Stats</h2>
+        <button type="button" class="btn-secondary" data-back-menu>Back</button>
+      </div>
+      <div id="lb-stats" class="menu-summary-bar"></div>
+      <div id="lb-list" class="list-stack"></div>
+    </div>
+  </div>
+
+  <!-- SETTINGS -->
+  <div id="screen-settings" class="overlay-screen hidden">
+    <div class="glass-panel narrow">
+      <div class="panel-header">
+        <h2>Settings</h2>
+        <button type="button" class="btn-secondary" data-back-menu>Back</button>
+      </div>
+
+      <div class="settings-section-title">Graphics &amp; Performance</div>
+      <div class="custom-group" style="margin-top:4px">
+        <label>Graphics Preset</label>
+        <div id="pills-graphics" class="pill-select-row"></div>
+      </div>
+      <div class="setting-row">
+        <label for="set-res-scale">Render Resolution (<span id="val-res-scale">100%</span>)</label>
+        <input type="range" id="set-res-scale" min="50" max="125" step="5" value="100">
+      </div>
+      <div class="setting-row">
+        <label for="set-particles">Particle Density (<span id="val-particles">100%</span>)</label>
+        <input type="range" id="set-particles" min="25" max="150" step="25" value="100">
+      </div>
+      <div class="setting-row">
+        <label for="set-bloom">Bloom Intensity (<span id="val-bloom">100%</span>)</label>
+        <input type="range" id="set-bloom" min="0" max="150" step="10" value="100">
+      </div>
+      <div class="setting-row">
+        <label>Shadows</label>
+        <button type="button" id="set-shadows" class="btn-secondary">On</button>
+      </div>
+      <div class="setting-row">
+        <label>Motion Blur / Speed Lines</label>
+        <button type="button" id="set-motionblur" class="btn-secondary">On</button>
+      </div>
+      <div class="setting-row">
+        <label>Environment Reflections</label>
+        <button type="button" id="set-reflections" class="btn-secondary">On</button>
+      </div>
+      <div class="setting-row">
+        <label>Frame-Rate Limit</label>
+        <div id="pills-fps" class="pill-select-row"></div>
+      </div>
+      <div class="setting-row">
+        <label>Performance Monitor (FPS / Draw Calls)</label>
+        <button type="button" id="set-perf-mon" class="btn-secondary">Off</button>
+      </div>
+      <div class="setting-row">
+        <label>Collision Debug Mode (F3)</label>
+        <button type="button" id="set-debug-mode" class="btn-secondary">Off</button>
+      </div>
+
+      <div class="settings-section-title">Mobile &amp; Touch Controls</div>
+      <div class="setting-row">
+        <label>Touch Controls</label>
+        <div id="pills-mobile-mode" class="pill-select-row"></div>
+      </div>
+      <div class="setting-row">
+        <label for="set-joy-sens">Joystick Sensitivity (<span id="val-joy-sens">100%</span>)</label>
+        <input type="range" id="set-joy-sens" min="50" max="180" step="10" value="100">
+      </div>
+      <div class="setting-row">
+        <label>Button Size</label>
+        <div id="pills-btn-size" class="pill-select-row"></div>
+      </div>
+      <div class="setting-row">
+        <label for="set-ctrl-opacity">Control Opacity (<span id="val-ctrl-opacity">85%</span>)</label>
+        <input type="range" id="set-ctrl-opacity" min="35" max="100" step="5" value="85">
+      </div>
+      <div class="setting-row">
+        <label>Left-Handed Layout</label>
+        <button type="button" id="set-lefthanded" class="btn-secondary">Off</button>
+      </div>
+      <div class="setting-row">
+        <label>Tilt Steering (Device Motion)</label>
+        <button type="button" id="set-tilt" class="btn-secondary">Off</button>
+      </div>
+
+      <div class="settings-section-title">Audio &amp; Camera</div>
+      <div class="custom-group" style="margin-top:4px">
+        <label>Default Camera View</label>
+        <div id="pills-camera" class="pill-select-row"></div>
+      </div>
+      <div class="setting-row">
+        <label for="set-music-vol">Music Volume</label>
+        <div style="display:flex;align-items:center;gap:8px">
+          <input type="range" id="set-music-vol" min="0" max="100" value="55">
+          <button type="button" id="set-music-mute" class="btn-secondary">Mute</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <label for="set-sfx-vol">SFX Volume</label>
+        <div style="display:flex;align-items:center;gap:8px">
+          <input type="range" id="set-sfx-vol" min="0" max="100" value="75">
+          <button type="button" id="set-sfx-mute" class="btn-secondary">Mute</button>
+        </div>
+      </div>
+      <div class="setting-row">
+        <label for="set-sens">Steering Sensitivity</label>
+        <input type="range" id="set-sens" min="50" max="175" value="100">
+      </div>
+      <div class="setting-row">
+        <label>Invert Steering</label>
+        <button type="button" id="set-invert" class="btn-secondary">Off</button>
+      </div>
+      <div class="setting-row">
+        <label>Auto-Pause When Tab Inactive</label>
+        <button type="button" id="set-autopause" class="btn-secondary">On</button>
+      </div>
+
+      <div class="action-row" style="justify-content:space-between;margin-top:18px">
+        <button type="button" id="btn-reset-save" class="btn-secondary btn-danger">Reset All Progress</button>
+        <button type="button" class="btn-primary" style="padding:10px 24px;font-size:14px" data-back-menu>Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAUSE MENU -->
+  <div id="screen-pause" class="overlay-screen hidden">
+    <div class="glass-panel narrow" style="text-align:center">
+      <h2 style="margin:0 0 8px">Flight Paused</h2>
+      <p class="subtitle" style="margin-bottom:18px">Take a breather or resume your run.</p>
+      <div class="action-row">
+        <button type="button" id="btn-resume" class="btn-primary">Resume</button>
+        <button type="button" id="btn-pause-restart" class="btn-secondary">Restart</button>
+        <button type="button" id="btn-pause-settings" class="btn-secondary">Settings</button>
+        <button type="button" id="btn-pause-menu" class="btn-secondary">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER SCREEN -->
+  <div id="screen-gameover" class="overlay-screen hidden">
+    <div class="glass-panel narrow" style="text-align:center">
+      <h2 id="go-title" style="margin:0 0 6px;font-size:30px">Aircraft Destroyed</h2>
+      <p id="go-reason" class="subtitle" style="margin-bottom:8px;color:var(--gold)"></p>
+      <span id="go-best-badge" class="crystal-badge hidden">★ New Personal Best!</span>
+
+      <div class="gameover-stats">
+        <div class="go-stat"><span>Final Score</span><strong id="go-score" class="hud-mint">0</strong></div>
+        <div class="go-stat"><span>Distance</span><strong id="go-dist">0 m</strong></div>
+        <div class="go-stat"><span>Crystals Earned</span><strong id="go-crystals" class="hud-gold">+0 💎</strong></div>
+        <div class="go-stat"><span>Level Reached</span><strong id="go-level">Lvl 1</strong></div>
+      </div>
+
+      <div class="action-row">
+        <button type="button" id="btn-go-retry" class="btn-primary">Fly Again</button>
+        <button type="button" id="btn-go-hangar" class="btn-secondary">Hangar</button>
+        <button type="button" id="btn-go-menu" class="btn-secondary">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/environments.js"></script>
+  <script src="js/tunnel.js"></script>
+  <script src="js/aircraft.js"></script>
+  <script src="js/obstacles.js"></script>
+  <script src="js/powerups.js"></script>
+  <script src="js/events.js"></script>
+  <script src="js/missions.js"></script>
+  <script src="js/effects.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/game.js"></script>
 </body>
 </html>

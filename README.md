@@ -1,102 +1,69 @@
 # 🚀 Tunnel Roll
 
-**A 3D endless flying adventure through a futuristic tunnel.**
+**A 3D futuristic tunnel racing and survival game built with Three.js and Web Audio.**
 
-Pilot a fighter jet through a spinning sci-fi tunnel, dodge dangerous barriers, collect glowing golden crystals, and push your distance record further with every run.
+Pilot 6 customizable futuristic aircraft through evolving 3D tunnel geometries, shifting dimensional environments, dynamic obstacles, collectible power-ups, and mid-flight random events.
 
 🌐 **Live Demo:** https://gdd-game-main.vercel.app/
 
 ---
 
-## 🎮 About the Game
+## ✨ Key Features
 
-Tunnel Roll is a browser-based 3D arcade game built with **JavaScript and Three.js**. Navigate a futuristic tunnel filled with obstacles, glowing lights, and collectible crystals.
+- **6 Customizable 3D Aircraft:** Classic Fighter Jet, Stealth Falcon, Cyber Interceptor, Alien Spaceship, Quantum Racer, and Legendary Phoenix — with a live rotatable 3D Hangar preview, custom colors, materials (Metallic, Carbon, Holographic), and exhaust trail styles.
+- **9 Morphing Tunnel Geometries:** Progress smoothly from Circular to Hexagonal, Square, Triangular, Octagonal, Spiral, Twisted, Irregular, and Open-Space sections with accurate surface-hugging collision.
+- **7 Distinct Environments:** Deep Cyber, Crimson Reactor, Emerald Matrix, Frozen Dimension, Solar Core, Cosmic Void, and Quantum Reality with synchronized lighting, textures, fog, and music scales.
+- **7 Game Modes & 4 Difficulties:** Endless, Time Attack, Survival, Crystal Rush, Hyperdrive, Adventure (7 sectors), and Zen modes across Easy, Normal, Hard, and Nightmare difficulties.
+- **10 Procedural Obstacle Types:** Hazard barriers, moving blocks, rotating gates, laser gates, closing mechanical doors, energy walls, proximity mines, spinning blades, pulsating holo-barriers, and meteor showers — always leaving a navigable escape path.
+- **7 Power-Ups & 8 Random Events:** Shield, Nitro Boost, Crystal Magnet, Slow Motion, Phase Shift, Double Score, and Repair Kit, plus pre-warned events like Tunnel Blackout, Gravity Reversal, Crystal Storm, Hyperdrive Zone, Reactor Shutdown, Tunnel Collapse, Zero Gravity, and Quantum Distortion.
+- **5 Camera Perspectives:** Third-Person, Cockpit View, Cinematic Chase, Wide Racing, and Dynamic Orbit (`C` key or HUD button).
+- **Missions, Achievements & Leaderboard:** Daily missions, multi-milestone achievements, career statistics, and persistent `localStorage` progression.
+- **Adaptive Audio & Scalable Graphics:** Procedural Web Audio soundtrack & SFX with separate Music/SFX controls, plus Low, Medium, High, and Ultra graphics presets.
 
-The objective is simple: survive as long as possible, avoid barriers, collect crystals, and achieve your highest score.
-
-## ✨ Features
-
-- **3D Environment:** A futuristic tunnel rendered with Three.js.
-- **Fighter Jet:** A detailed 3D aircraft with animated engine effects.
-- **Dynamic Obstacles:** Dodge randomly generated hazard barriers.
-- **Crystal Collection:** Collect glowing golden shards during your flight.
-- **Progressive Difficulty:** Game speed increases as your distance grows.
-- **Live HUD:** Track distance, collected crystals, and your best score.
-- **Personal Best:** Your highest score is saved locally in the browser.
-- **Responsive Controls:** Supports keyboard and touch-screen gameplay.
-- **Visual Effects:** Dynamic lighting, particles, tunnel reflections, and motion effects.
+---
 
 ## 🕹️ Controls
 
 | Action | Control |
 |---|---|
-| Move Left | `A` or `←` |
-| Move Right | `D` or `→` |
-| Mobile Left | Hold left side of screen |
-| Mobile Right | Hold right side of screen |
-| Start / Restart | `Enter` or `Space` |
+| Steer Left / Right | `A` / `D` or `←` / `→` (or hold left/right side of screen) |
+| Speed Up / Speed Down | `W` / `S`, `↑` / `↓`, or on-screen `▲ Speed Up` / `▼ Speed Down` buttons |
+| Switch Camera | `C` or `📷 Cam` HUD button |
+| Pause / Resume | `P` or `Esc` or `⏸` HUD button |
+| Quick Restart (Game Over) | `Enter` or `Space` |
 
-## 🛠️ Built With
-
-- **HTML5** — Game structure
-- **CSS3** — Interface and styling
-- **JavaScript** — Game logic and interactions
-- **Three.js (r128)** — 3D rendering and graphics
-- **LocalStorage** — Best-score persistence
-
-## 🚀 Getting Started
-
-You can run the game locally without installing a framework or build system.
-
-1. Clone the repository:
-
-   ```bash
-   git clone https://github.com/YOUR-USERNAME/GDD-Game.git
-   ```
-
-2. Open the project folder:
-
-   ```bash
-   cd GDD-Game
-   ```
-
-3. Open `tunnel-roll.html` in your browser.
-
-Alternatively, use VS Code with the Live Server extension.
-
-**Note:** An internet connection is required to load the external Three.js library and Google Fonts.
+---
 
 ## 📁 Project Structure
 
 ```text
-GDD-Game/
-│
+GDD-Game-/
 ├── tunnel-roll.html
-└── README.md
+├── README.md
+├── css/
+│   └── styles.css
+└── js/
+    ├── config.js
+    ├── storage.js
+    ├── audio.js
+    ├── textures.js
+    ├── environments.js
+    ├── tunnel.js
+    ├── aircraft.js
+    ├── obstacles.js
+    ├── powerups.js
+    ├── events.js
+    ├── missions.js
+    ├── effects.js
+    ├── ui.js
+    └── game.js
 ```
 
-## 🌐 Deployment
-
-The game is deployed using Vercel.
-
-**Live Website:** https://gdd-game-main.vercel.app/
-
-## 🎯 Objective
-
-Fly farther, avoid obstacles, collect crystals, and beat your personal best.
-
-**One tunnel. One fighter jet. Endless possibilities.**
-
 ---
 
-## 👩‍💻 Developer
+## 🚀 Getting Started
 
-Created as a web-based game development project.
+No build step is required.
 
-**GitHub:** [srijanibhandari07-droid](https://github.com/srijanibhandari07-droid)
-
-**Live Project:** https://gdd-game-main.vercel.app/
-
----
-
-⭐ If you enjoy the game, consider giving this repository a star!
+1. Open `tunnel-roll.html` directly in your browser (or serve the folder with VS Code Live Server / `python3 -m http.server`).
+2. **Note:** An internet connection is required to load Three.js (`r128`) and Google Fonts (`Syne`).
